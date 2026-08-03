@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#000000">
+<title>Private Access</title>
+
+<style>
+  /* ============================================================
+     DESIGN TOKENS
+     ============================================================ */
+  :root{
+    --bg:              #000000;
+    --white:           #ffffff;
+    --gray-soft:       #9a9a9e;
+    --gray-dim:        rgba(255,255,255,0.32);
+    --glass-bg:        rgba(255,255,255,0.06);
+    --glass-bg-active: rgba(255,255,255,0.16);
+    --glass-border:    rgba(255,255,255,0.12);
+    --error:           #ff453a;
+  }
+
+  /* ============================================================
+     RESET / BASE
+     ============================================================ */
+  *{
+    margin:0; padding:0; box-sizing:border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select:none; user-select:none;
+    -webkit-touch-callout:none;
+  }
+  html,body{
+    height:100%; width:100%;
+    background: var(--bg);
+    overflow:hidden;
+    overscroll-behavior:none;
+    touch-action: manipulation;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif;
+  }
+  .screen{
+    position:fixed; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+             max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+    z-index: 2;
+  }
+
+  /* ============================================================
+     AMBIENT LAYERS — dust/stars canvas, film grain, breathing vignette
+     ============================================================ */
+  #particles{ position:fixed; inset:0; z-index:-2; pointer-events:none; }
+  .grain{
+    position:fixed; inset:-60px;
+    z-index:-1; pointer-events:none;
+    opacity:0.035;
+    mix-blend-mode: overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+    background-size: 160px 160px;
+    animation: grainShift 0.5s steps(4) infinite;
+  }
+  .vignette{
+    position:fixed; inset:0; z-index:40; pointer-events:none;
+    background: radial-gradient(circle at 50% 45%, rgba(0,0,0,0) 35%, rgba(0,0,0,0.55) 100%);
+    animation: vignetteBreathe 9s ease-in-out infinite;
+  }
+
+  /* ============================================================
+     GREETING — a private moment before anything else exists
+     ============================================================ */
+  #greeting{
+    z-index:3;
+    opacity:0;
+    transition: opacity 0.6s ease;
+  }
+  #greeting.visible{ opacity:1; }
+  /* keep in sync with CONFIG.GREETING_FADE_UP_MS */
+  #greeting.fade-up{
+    opacity:0;
+    transform: translateY(-16px);
+    filter: blur(6px);
+    transition: opacity 800ms ease, transform 800ms ease, filter 800ms ease;
+  }
+  .greeting-line{
+    font-family: 'New York', ui-serif, Georgia, 'Times New Roman', serif;
+    font-weight: 500;
+    font-size: clamp(22px, 6.5vw, 28px);
+    letter-spacing: 0.02em;
+    color: var(--white);
+    text-align:center;
+  }
+  .cursor{
+    display:inline-block;
+    width:2px; height:0.95em;
+    background: var(--white);
+    margin-left:3px;
+    vertical-align:-0.12em;
+    animation: cursorBlink 0.9s steps(1) infinite;
+  }
+
+  /* ============================================================
+     MAIN APP — a plain layout wrapper; every child animates itself
+     ============================================================ */
+  #app{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    max-width:400px;
+  }
+
+  /* ---- Title & subtitle: slow, floating entrances ---- */
+  /* keep in sync with CONFIG.ENTRANCE_MS */
+  .title{
+    font-family: 'New York', ui-serif, Georgia, 'Times New Roman', serif;
+    font-weight: 500;
+    font-size: clamp(28px, 8vw, 34px);
+    letter-spacing: 0.02em;
+    color: var(--white);
+    text-align:center;
+    opacity:0;
+    transform: translateY(22px);
+    transition: opacity 1200ms cubic-bezier(0.16,1,0.3,1), transform 1200ms cubic-bezier(0.16,1,0.3,1);
+  }
+  .title.visible{ opacity:1; transform: translateY(0); }
+
+  .subtitle{
+    margin-top: 14px;
+    font-size: 13px;
+    font-style: italic;
+    font-weight: 400;
+    letter-spacing: 0.015em;
+    color: var(--gray-soft);
+    text-align:center;
+    opacity:0;
+    transform: translateY(14px);
+    transition: opacity 1200ms cubic-bezier(0.16,1,0.3,1), transform 1200ms cubic-bezier(0.16,1,0.3,1);
+  }
+  .subtitle.visible{ opacity:1; transform: translateY(0); }
+
+  /* ---- Password dots ---- */
+  .dots{
+    display:flex;
+    gap: 22px;
+    margin: 52px 0 10px;
+    opacity:0;
+    transform: translateY(14px);
+    transition: opacity 1200ms cubic-bezier(0.16,1,0.3,1), transform 1200ms cubic-bezier(0.16,1,0.3,1);
+  }
+  .dots.appear{ opacity:1; transform: translateY(0); }
+  .dots.shake{ animation: shakeDots 0.45s ease; }
+  .dots.pulse-check{ animation: pulseCheck 0.28s ease; }
+  /* keep in sync with CONFIG.EXIT_WAIT_MS window */
+  .dots.dismiss{
+    opacity:0;
+    transform: translateY(-30px);
+    transition: opacity 900ms cubic-bezier(0.22,1,0.36,1), transform 900ms cubic-bezier(0.22,1,0.36,1);
+  }
+
+  .dot{
+    position:relative;
+    width:16px; height:16px;
+    border-radius:50%;
+    border: 1.5px solid var(--gray-dim);
+    background: transparent;
+    transition: background-color .3s cubic-bezier(0.34,1.56,0.64,1),
+                border-color .3s ease,
+                box-shadow .3s ease,
+                transform .3s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  .dot.filled{
+    background: var(--white);
+    border-color: var(--white);
+    box-shadow: 0 0 10px rgba(255,255,255,0.55), 0 0 20px rgba(255,255,255,0.2);
+    transform: scale(1.08);
+  }
+  .dot.pop{ animation: dotPopGlow 0.3s ease; }
+  /* a soft ring, like a pebble breaking the surface of water */
+  .dot.pop::after{
+    content:'';
+    position:absolute; inset:-6px;
+    border-radius:50%;
+    border:1px solid rgba(255,255,255,0.5);
+    animation: ripplePulse 0.5s ease-out forwards;
+  }
+  .dot.hero-glow{
+    animation: heroGlow 0.6s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  }
+
+  .dots.error .dot{ border-color: rgba(255,69,58,0.85) !important; }
+  .dots.error .dot.filled{
+    background: var(--error) !important;
+    box-shadow: 0 0 12px rgba(255,69,58,0.55) !important;
+  }
+
+  .message{
+    height: 18px;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    color: rgba(255,69,58,0.9);
+    opacity:0;
+    transform: translateY(-4px);
+    transition: opacity .25s ease, transform .25s ease;
+    margin-bottom: 28px;
+  }
+  .message.visible{ opacity:1; transform: translateY(0); }
+
+  /* ---- Keypad ---- */
+  /* keep in sync with CONFIG.ENTRANCE_MS — slides up from below while fading in */
+  .keypad{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    justify-items:center;
+    opacity:0;
+    transform: translateY(42px);
+    pointer-events:none;
+    transition: opacity 1200ms cubic-bezier(0.16,1,0.3,1), transform 1200ms cubic-bezier(0.16,1,0.3,1);
+  }
+  .keypad.visible{ opacity:1; transform: translateY(0); pointer-events:auto; }
+
+  .key{
+    width: 72px; height: 72px;
+    border-radius: 50%;
+    display:flex; align-items:center; justify-content:center;
+    position:relative;
+    overflow:hidden;
+    background: var(--glass-bg);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 4px 18px rgba(0,0,0,0.45), inset 0 1px 1px rgba(255,255,255,0.08);
+    color: var(--white);
+    font-size: 25px;
+    font-weight: 300;
+    letter-spacing: 0.02em;
+    touch-action: manipulation;
+    transition: transform .18s cubic-bezier(0.22,1,0.36,1), background-color .18s ease;
+  }
+  .key::before{
+    content:'';
+    position:absolute; top:-50%; left:-50%;
+    width:200%; height:200%;
+    background: linear-gradient(120deg, transparent 40%, rgba(255,255,255,0.09) 50%, transparent 60%);
+    animation: reflectionDrift 9s ease-in-out infinite;
+    pointer-events:none;
+  }
+  .key.pressed{ background: var(--glass-bg-active); }
+  .key svg{ width:22px; height:22px; opacity:0.9; position:relative; }
+  .key span.glyph{ position:relative; }
+
+  .ripple{
+    position:absolute;
+    border-radius:50%;
+    background: radial-gradient(circle, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0.08) 60%, transparent 75%);
+    transform: scale(0);
+    opacity: 1;
+    pointer-events:none;
+    animation: rippleAnim .7s cubic-bezier(0.22,1,0.36,1) forwards;
+  }
+
+  /* ============================================================
+     THE HANDWRITTEN MOMENT — "You remembered."
+     ============================================================ */
+  /* keep in sync with CONFIG.REVEAL_FADE_MS */
+  #reveal{
+    z-index:3;
+    opacity:0;
+    transform: scale(0.97);
+    pointer-events:none;
+    transition: opacity 800ms cubic-bezier(0.22,1,0.36,1), transform 800ms cubic-bezier(0.22,1,0.36,1);
+  }
+  #reveal.visible{ opacity:1; transform: scale(1); }
+  .reveal-text{
+    font-family: 'Snell Roundhand', 'Bradley Hand', 'Segoe Script', 'Apple Chancery', cursive;
+    font-size: clamp(30px, 9vw, 40px);
+    color: rgba(255,255,255,0.94);
+    text-align:center;
+    transform: rotate(-1deg);
+  }
+
+  /* ============================================================
+     DECRYPT / SUCCESS SCREEN
+     ============================================================ */
+  #decrypt{
+    z-index:3;
+    flex-direction:column;
+    opacity:0;
+    pointer-events:none;
+    transition: opacity 1s ease;
+  }
+  #decrypt.visible{ opacity:1; pointer-events:auto; }
+  .decrypt-glow{
+    position:absolute;
+    width:280px; height:280px;
+    border-radius:50%;
+    background: radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%);
+    animation: ambientGlow 4s ease-in-out infinite;
+    pointer-events:none;
+  }
+  .decrypt-text{
+    font-family: 'New York', ui-serif, Georgia, serif;
+    font-size: 16px;
+    letter-spacing: 0.03em;
+    color: rgba(255,255,255,0.88);
+    display:flex; align-items:baseline;
+    position:relative;
+  }
+  .ellipsis span{ opacity:0.2; animation: dotBlink 1.4s infinite; margin-left: 2px; }
+  .ellipsis span:nth-child(2){ animation-delay: .2s; }
+  .ellipsis span:nth-child(3){ animation-delay: .4s; }
+
+  /* ============================================================
+     HIDDEN EASTER-EGG TOAST — quiet, never flashy
+     ============================================================ */
+  .egg-toast{
+    position:fixed;
+    left:50%; bottom: max(48px, calc(env(safe-area-inset-bottom) + 34px));
+    transform: translate(-50%, 8px);
+    z-index:60;
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.08);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: var(--white);
+    font-size: 12.5px;
+    letter-spacing: 0.02em;
+    opacity:0;
+    pointer-events:none;
+    transition: opacity .4s ease, transform .4s cubic-bezier(0.22,1,0.36,1);
+    white-space: nowrap;
+  }
+  .egg-toast.visible{ opacity:1; transform: translate(-50%, 0); }
+
+  /* ============================================================
+     KEYFRAMES
+     ============================================================ */
+  @keyframes cursorBlink{ 50%{ opacity:0; } }
+  @keyframes shakeDots{
+    10%, 90% { transform: translateX(-1px); }
+    20%, 80% { transform: translateX(2px); }
+    30%, 50%, 70% { transform: translateX(-6px); }
+    40%, 60% { transform: translateX(6px); }
+  }
+  @keyframes pulseCheck{
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.12); }
+  }
+  @keyframes dotPopGlow{
+    0%   { box-shadow: 0 0 0 rgba(255,255,255,0); transform: scale(1); }
+    45%  { box-shadow: 0 0 16px rgba(255,255,255,0.9), 0 0 30px rgba(255,255,255,0.4); transform: scale(1.25); }
+    100% { box-shadow: 0 0 10px rgba(255,255,255,0.55), 0 0 20px rgba(255,255,255,0.2); transform: scale(1.08); }
+  }
+  @keyframes ripplePulse{
+    from{ transform: scale(0.5); opacity:0.6; }
+    to  { transform: scale(2.2); opacity:0; }
+  }
+  @keyframes heroGlow{
+    0%   { box-shadow: 0 0 10px rgba(255,255,255,0.55), 0 0 20px rgba(255,255,255,0.2); transform: scale(1.08); }
+    50%  { box-shadow: 0 0 26px rgba(255,255,255,1),   0 0 46px rgba(255,255,255,0.6); transform: scale(1.35); }
+    100% { box-shadow: 0 0 20px rgba(255,255,255,0.9), 0 0 38px rgba(255,255,255,0.45); transform: scale(1.2); }
+  }
+  @keyframes rippleAnim{ to { transform: scale(3.2); opacity:0; } }
+  @keyframes dotBlink{
+    0%, 80%, 100% { opacity: 0.2; }
+    40%           { opacity: 1;   }
+  }
+  @keyframes reflectionDrift{
+    0%, 100% { transform: translate(-6%, -6%) rotate(0deg); }
+    50%      { transform: translate(6%, 6%) rotate(2deg); }
+  }
+  @keyframes grainShift{
+    0%   { transform: translate(0,0); }
+    25%  { transform: translate(-2%,1%); }
+    50%  { transform: translate(1%,-2%); }
+    75%  { transform: translate(-1%,-1%); }
+    100% { transform: translate(0,0); }
+  }
+  @keyframes vignetteBreathe{ 0%, 100% { opacity: 0.85; } 50% { opacity: 1; } }
+  @keyframes ambientGlow{
+    0%, 100% { opacity: 0.6; transform: scale(1); }
+    50%      { opacity: 1;   transform: scale(1.08); }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+  <canvas id="particles"></canvas>
+  <div class="grain"></div>
+  <div class="vignette"></div>
+
+  <!-- ================= GREETING ================= -->
+  <div class="screen" id="greeting">
+    <p class="greeting-line"><span id="greetingText"></span><span class="cursor"></span></p>
+  </div>
+
+  <!-- ================= MAIN PASSWORD SCREEN ================= -->
+  <div class="screen">
+    <div id="app">
+      <h1 class="title" id="titleEl"></h1>
+      <p class="subtitle" id="subtitleEl"></p>
+
+      <div class="dots" id="dots">
+        <span class="dot"></span>
+        <span class="dot"></span>
+        <span class="dot"></span>
+        <span class="dot"></span>
+      </div>
+
+      <p class="message" id="message">Not quite.</p>
+
+      <div class="keypad" id="keypad">
+        <button class="key" data-key="1"><span class="glyph">1</span></button>
+        <button class="key" data-key="2"><span class="glyph">2</span></button>
+        <button class="key" data-key="3"><span class="glyph">3</span></button>
+        <button class="key" data-key="4"><span class="glyph">4</span></button>
+        <button class="key" data-key="5"><span class="glyph">5</span></button>
+        <button class="key" data-key="6"><span class="glyph">6</span></button>
+        <button class="key" data-key="7"><span class="glyph">7</span></button>
+        <button class="key" data-key="8"><span class="glyph">8</span></button>
+        <button class="key" data-key="9"><span class="glyph">9</span></button>
+
+        <button class="key" data-key="back" aria-label="Delete">
+          <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 6L3 12l6 6h10a2 2 0 002-2V8a2 2 0 00-2-2H9z"/>
+            <line x1="12" y1="10" x2="16" y2="14"/>
+            <line x1="16" y1="10" x2="12" y2="14"/>
+          </svg>
+        </button>
+
+        <button class="key" data-key="0"><span class="glyph">0</span></button>
+
+        <button class="key" data-key="check" aria-label="Confirm">
+          <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="5 13 10 18 19 7"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= THE HANDWRITTEN MOMENT ================= -->
+  <div class="screen" id="reveal">
+    <p class="reveal-text" id="revealText"></p>
+  </div>
+
+  <!-- ================= DECRYPT / SUCCESS SCREEN ================= -->
+  <div class="screen" id="decrypt">
+    <span class="decrypt-glow"></span>
+    <p class="decrypt-text" id="decryptText"></p>
+  </div>
+
+  <div class="egg-toast" id="eggToast"></div>
+
+<script>
+/* ================================================================
+   CONFIG — every beat of the story lives here
+   ================================================================ */
+const CONFIG = {
+  NAME:      'BAMBIEEEEEE',
+  PASSWORD:  '1010',
+
+  GREETING_LINE: (name) => `Hello, ${name}.`,
+  TITLE_TEXT:    'For Your Eyes Only',
+  SUBTITLE_TEXT: 'Yo hands were warm.',
+  REVEAL_TEXT:   'You remembered.',
+  DECRYPT_LINE:  'Unlocking our Memories',
+
+  WRONG_MESSAGES: ['Not this memory.', 'Not quite.', 'Try again.', 'Almost.'],
+
+  // ---- opening sequence (ms) ----
+  BLACK_HOLD_MS:        1000,  // the screen stays black before anything happens
+  CURSOR_LEAD_MS:       500,   // the cursor blinks alone before typing begins
+  TYPE_CHAR_MIN_MS:     45,
+  TYPE_CHAR_MAX_MS:     85,
+  HOLD_AFTER_TYPE_MS:   1000,  // pause once "BAMBIEEEEEE." is fully typed
+  GREETING_FADE_UP_MS:  800,   // sync with #greeting.fade-up transition
+  SILENCE_GAP_MS:       550,   // pure black silence before the title appears
+
+  ENTRANCE_MS:               1200, // sync with .title/.subtitle/.dots/.keypad transitions
+  TITLE_TO_SUBTITLE_GAP_MS:  300,
+  SUBTITLE_TO_DOTS_GAP_MS:   300,
+  DOTS_TO_KEYPAD_GAP_MS:     300,
+
+  // ---- wrong password ----
+  PRE_WRONG_PAUSE_MS: 600,   // don't announce it's wrong immediately
+  WRONG_MESSAGE_MS:   1100,
+
+  // ---- correct password ----
+  TIME_FREEZE_MS:       500,   // a still breath after the last dot glows
+  EXIT_WAIT_MS:         1250,  // covers title/subtitle/keypad dissolving out
+  POST_DISSOLVE_GAP_MS: 500,   // a private beat of darkness
+  REVEAL_FADE_MS:       800,   // sync with #reveal transition
+  REVEAL_HOLD_MS:       1500,
+  DECRYPT_HOLD_MS:      2000,
+
+  SOUND_ENABLED: true,
+
+  // ---- hidden, never announced ----
+  TITLE_HOLD_MS:    700,
+  ZERO_HOLD_MS:     900,
+  CORNER_ZONE_PX:   56,
+  CORNER_RESET_MS:  6000,
+  SWIPE_RESET_MS:   4000,
+  EGG_TOAST_MS:     1800
+};
+
+/* ================================================================
+   DOM REFERENCES
+   ================================================================ */
+const greetingEl      = document.getElementById('greeting');
+const greetingTextEl  = document.getElementById('greetingText');
+const appEl           = document.getElementById('app');
+const revealEl        = document.getElementById('reveal');
+const revealTextEl    = document.getElementById('revealText');
+const decryptEl       = document.getElementById('decrypt');
+const decryptTextEl   = document.getElementById('decryptText');
+const dotsEl          = document.getElementById('dots');
+const dotEls          = dotsEl.querySelectorAll('.dot');
+const messageEl       = document.getElementById('message');
+const keypadEl        = document.getElementById('keypad');
+const titleEl         = document.getElementById('titleEl');
+const subtitleEl      = document.getElementById('subtitleEl');
+const eggToastEl      = document.getElementById('eggToast');
+const particlesCanvas = document.getElementById('particles');
+const zeroKeyEl       = keypadEl.querySelector('.key[data-key="0"]');
+
+titleEl.textContent    = CONFIG.TITLE_TEXT;
+subtitleEl.textContent = CONFIG.SUBTITLE_TEXT;
+revealTextEl.textContent = CONFIG.REVEAL_TEXT;
+decryptTextEl.innerHTML = `${CONFIG.DECRYPT_LINE}<span class="ellipsis"><span>.</span><span>.</span><span>.</span></span>`;
+
+/* ================================================================
+   STATE
+   ================================================================ */
+let entered = [];
+let isProcessing = false;
+let lastWrongIndex = -1;
+
+/* ================================================================
+   AUDIO ENGINE — tiny generated tones only, fails silently
+   ================================================================ */
+let audioCtx = null;
+function ensureAudio(){
+  if (!CONFIG.SOUND_ENABLED) return null;
+  try{
+    if (!audioCtx){
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }catch(e){ return null; }
+}
+function tone(freq, startOffset, duration, peakGain, type='sine'){
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  try{
+    const osc  = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    const t0 = ctx.currentTime + startOffset;
+    gain.gain.setValueAtTime(0, t0);
+    gain.gain.linearRampToValueAtTime(peakGain, t0 + duration * 0.25);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.05);
+  }catch(e){ /* fail silently */ }
+}
+function playTap(){        tone(1100, 0,    0.05, 0.025); }
+function playUnlock(){      tone(340,  0,    0.30, 0.05); tone(680, 0.05, 0.28, 0.03); }
+function playSuccessTone(){ tone(523, 0,    0.22, 0.045); tone(659, 0.14, 0.22, 0.045); tone(784, 0.28, 0.3, 0.05); }
+function playError(){       tone(220, 0,    0.18, 0.03, 'triangle'); }
+
+window.addEventListener('pointerdown', ensureAudio, { once:true });
+
+/* ================================================================
+   HAPTICS
+   ================================================================ */
+function vibrate(pattern){ if (navigator.vibrate) navigator.vibrate(pattern); }
+
+/* ================================================================
+   AMBIENT PARTICLE FIELD — slow dust / starlight, monochrome.
+   brightenStars() lets the correct-password moment make the sky glow.
+   ================================================================ */
+let brightenStars = () => {};
+(function initParticles(){
+  const ctx = particlesCanvas.getContext('2d');
+  let w, h, particles;
+  let visible = true;
+  let starBoost = 1, boostFrom = 1, boostTo = 1, boostStart = 0, boostDuration = 0;
+
+  function easeOutCubic(x){ return 1 - Math.pow(1 - x, 3); }
+
+  function resize(){
+    w = particlesCanvas.width  = window.innerWidth  * devicePixelRatio;
+    h = particlesCanvas.height = window.innerHeight * devicePixelRatio;
+    particlesCanvas.style.width  = window.innerWidth + 'px';
+    particlesCanvas.style.height = window.innerHeight + 'px';
+  }
+
+  function makeParticles(){
+    particles = Array.from({ length: 34 }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      r: (Math.random() * 1.1 + 0.3) * devicePixelRatio,
+      baseAlpha: Math.random() * 0.35 + 0.08,
+      vy: (Math.random() * 0.06 + 0.02) * devicePixelRatio,
+      vx: (Math.random() - 0.5) * 0.02 * devicePixelRatio,
+      phase: Math.random() * Math.PI * 2,
+      speed: Math.random() * 0.0006 + 0.0003
+    }));
+  }
+
+  function frame(t){
+    if (!visible){ requestAnimationFrame(frame); return; }
+
+    if (boostDuration > 0){
+      const elapsed = performance.now() - boostStart;
+      const progress = Math.min(1, elapsed / boostDuration);
+      starBoost = boostFrom + (boostTo - boostFrom) * easeOutCubic(progress);
+    }
+
+    ctx.clearRect(0,0,w,h);
+    particles.forEach(p => {
+      p.y -= p.vy;
+      p.x += p.vx;
+      if (p.y < -4) p.y = h + 4;
+      if (p.x < -4) p.x = w + 4;
+      if (p.x > w + 4) p.x = -4;
+      const twinkle = 0.6 + 0.4 * Math.sin(t * p.speed + p.phase);
+      const alpha = Math.min(1, p.baseAlpha * twinkle * starBoost);
+      const radius = p.r * (1 + (starBoost - 1) * 0.25);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  makeParticles();
+  requestAnimationFrame(frame);
+
+  window.addEventListener('resize', () => { resize(); makeParticles(); });
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; });
+
+  brightenStars = function(to = 2.6, duration = 2200){
+    boostFrom = starBoost;
+    boostTo = to;
+    boostStart = performance.now();
+    boostDuration = duration;
+  };
+})();
+
+/* ================================================================
+   THE OPENING — black hold, a typed greeting, then a slow unveiling
+   ================================================================ */
+function typeGreeting(text, onDone){
+  let i = 0;
+  function step(){
+    if (i < text.length){
+      greetingTextEl.textContent += text.charAt(i);
+      i++;
+      const delay = CONFIG.TYPE_CHAR_MIN_MS + Math.random() * (CONFIG.TYPE_CHAR_MAX_MS - CONFIG.TYPE_CHAR_MIN_MS);
+      setTimeout(step, delay);
+    } else if (onDone){
+      onDone();
+    }
+  }
+  step();
+}
+
+function revealTitleSequence(){
+  titleEl.classList.add('visible');
+  setTimeout(() => {
+    subtitleEl.classList.add('visible');
+    setTimeout(() => {
+      dotsEl.classList.add('appear');
+      setTimeout(() => {
+        keypadEl.classList.add('visible');
+      }, CONFIG.ENTRANCE_MS + CONFIG.DOTS_TO_KEYPAD_GAP_MS);
+    }, CONFIG.ENTRANCE_MS + CONFIG.SUBTITLE_TO_DOTS_GAP_MS);
+  }, CONFIG.ENTRANCE_MS + CONFIG.TITLE_TO_SUBTITLE_GAP_MS);
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    vibrate(15); // a tiny tick, like someone tapping your shoulder
+    greetingEl.classList.add('visible');
+
+    setTimeout(() => {
+      typeGreeting(CONFIG.GREETING_LINE(CONFIG.NAME), () => {
+        setTimeout(() => {
+          greetingEl.classList.remove('visible');
+          greetingEl.classList.add('fade-up');
+
+          setTimeout(() => {
+            setTimeout(revealTitleSequence, CONFIG.SILENCE_GAP_MS);
+          }, CONFIG.GREETING_FADE_UP_MS);
+        }, CONFIG.HOLD_AFTER_TYPE_MS);
+      });
+    }, CONFIG.CURSOR_LEAD_MS);
+  }, CONFIG.BLACK_HOLD_MS);
+});
+
+/* ================================================================
+   DOT DISPLAY
+   ================================================================ */
+function renderDots(prevLength){
+  dotEls.forEach((dot, i) => {
+    const nowFilled = i < entered.length;
+    dot.classList.toggle('filled', nowFilled);
+    if (typeof prevLength === 'number' && i === entered.length - 1 && entered.length > prevLength){
+      dot.classList.remove('pop');
+      void dot.offsetWidth;
+      dot.classList.add('pop');
+    }
+  });
+}
+
+/* ================================================================
+   RIPPLE + PRESS FEEL
+   ================================================================ */
+function spawnRipple(button, clientX, clientY){
+  const rect = button.getBoundingClientRect();
+  const size = rect.width;
+  const ripple = document.createElement('span');
+  ripple.className = 'ripple';
+  ripple.style.width  = size + 'px';
+  ripple.style.height = size + 'px';
+  ripple.style.left = (clientX - rect.left - size / 2) + 'px';
+  ripple.style.top  = (clientY - rect.top  - size / 2) + 'px';
+  button.appendChild(ripple);
+  ripple.addEventListener('animationend', () => ripple.remove());
+}
+
+keypadEl.addEventListener('pointerdown', (e) => {
+  const button = e.target.closest('.key');
+  if (!button) return;
+  spawnRipple(button, e.clientX, e.clientY);
+  const tilt = (Math.random() * 4 - 2).toFixed(2);
+  button.style.transform = `scale(0.90) rotate(${tilt}deg)`;
+  button.classList.add('pressed');
+});
+keypadEl.addEventListener('pointerup',    resetKeyPress);
+keypadEl.addEventListener('pointerleave', resetKeyPress);
+function resetKeyPress(e){
+  const button = e.target.closest('.key');
+  if (!button) return;
+  button.style.transform = '';
+  button.classList.remove('pressed');
+}
+
+/* ================================================================
+   KEYPAD INPUT HANDLING
+   ================================================================ */
+keypadEl.addEventListener('click', (e) => {
+  const button = e.target.closest('.key');
+  if (!button || isProcessing) return;
+
+  const key = button.dataset.key;
+  vibrate(10);
+  playTap();
+
+  if (key === 'back')       handleBackspace();
+  else if (key === 'check') handleCheck();
+  else                      handleDigit(key);
+});
+
+function handleDigit(digit){
+  if (entered.length >= 4) return;
+  const prevLength = entered.length;
+  entered.push(digit);
+  renderDots(prevLength);
+
+  if (entered.length === 4){
+    isProcessing = true;
+    dotsEl.classList.add('pulse-check');
+    setTimeout(() => {
+      dotsEl.classList.remove('pulse-check');
+      validate();
+    }, 280);
+  }
+}
+
+function handleBackspace(){
+  if (entered.length === 0) return;
+  entered.pop();
+  renderDots();
+}
+
+function handleCheck(){
+  if (entered.length === 4){
+    isProcessing = true;
+    validate();
+  } else {
+    dotsEl.classList.add('shake');
+    setTimeout(() => dotsEl.classList.remove('shake'), 450);
+  }
+}
+
+/* ================================================================
+   VALIDATION — the real password first, then the hidden codes
+   ================================================================ */
+function validate(){
+  const attempt = entered.join('');
+  if (attempt === CONFIG.PASSWORD){
+    onCorrect();
+  } else if (attempt === '6767'){
+    onWrong('\uD83D\uDE02 Nice try.');
+  } else if (attempt === '0104'){
+    onWrong('Happy birthday, always.');
+  } else {
+    onWrong();
+  }
+}
+
+/* ---- Wrong password: a pause first, so it never feels like an error ---- */
+function onWrong(specialMessage){
+  setTimeout(() => {
+    vibrate([0, 60, 40, 60]);
+    playError();
+    dotsEl.classList.add('shake', 'error');
+
+    let text = specialMessage;
+    if (!text){
+      let idx;
+      do { idx = Math.floor(Math.random() * CONFIG.WRONG_MESSAGES.length); }
+      while (idx === lastWrongIndex && CONFIG.WRONG_MESSAGES.length > 1);
+      lastWrongIndex = idx;
+      text = CONFIG.WRONG_MESSAGES[idx];
+    }
+    messageEl.textContent = text;
+    messageEl.classList.add('visible');
+
+    setTimeout(() => {
+      dotsEl.classList.remove('shake', 'error');
+      messageEl.classList.remove('visible');
+      entered = [];
+      renderDots();
+      isProcessing = false;
+    }, CONFIG.WRONG_MESSAGE_MS);
+  }, CONFIG.PRE_WRONG_PAUSE_MS);
+}
+
+/* ---- Correct password: the whole reason this page exists ---- */
+function onCorrect(){
+  vibrate([0, 30, 40, 30, 40, 60]);
+  playUnlock();
+
+  // the last dot alone carries this moment
+  dotEls[dotEls.length - 1].classList.add('hero-glow');
+
+  // time freezes for a breath before anything moves
+  setTimeout(() => {
+    titleEl.classList.remove('visible');
+    subtitleEl.classList.remove('visible');
+    keypadEl.classList.remove('visible');
+    dotsEl.classList.remove('appear');
+    dotsEl.classList.add('dismiss');
+    brightenStars();
+
+    // everything has dissolved into darkness — a private beat before the memory surfaces
+    setTimeout(() => {
+      setTimeout(() => {
+        revealEl.classList.add('visible');
+
+        setTimeout(() => {
+          revealEl.classList.remove('visible');
+
+          setTimeout(() => {
+            decryptEl.classList.add('visible');
+            playSuccessTone();
+
+            setTimeout(() => {
+              window.location.href = 'page2/page2.html';
+            }, CONFIG.DECRYPT_HOLD_MS);
+
+          }, CONFIG.REVEAL_FADE_MS);
+        }, CONFIG.REVEAL_HOLD_MS);
+      }, CONFIG.POST_DISSOLVE_GAP_MS);
+    }, CONFIG.EXIT_WAIT_MS);
+  }, CONFIG.TIME_FREEZE_MS);
+}
+
+/* ================================================================
+   HIDDEN MOMENTS — never announced, never flashy, just there for
+   whoever is curious enough to look for them.
+   ================================================================ */
+let eggToastTimer = null;
+function showEggToast(text){
+  eggToastEl.textContent = text;
+  eggToastEl.classList.add('visible');
+  clearTimeout(eggToastTimer);
+  eggToastTimer = setTimeout(() => eggToastEl.classList.remove('visible'), CONFIG.EGG_TOAST_MS);
+}
+
+/* Long-press the title */
+let titleHoldTimer = null;
+titleEl.addEventListener('pointerdown', () => {
+  titleHoldTimer = setTimeout(() => showEggToast('You found the first secret.'), CONFIG.TITLE_HOLD_MS);
+});
+['pointerup','pointerleave'].forEach(evt =>
+  titleEl.addEventListener(evt, () => clearTimeout(titleHoldTimer))
+);
+
+/* Hold the 0 key */
+let zeroHoldTimer = null;
+zeroKeyEl.addEventListener('pointerdown', () => {
+  zeroHoldTimer = setTimeout(() => showEggToast('Zero secrets between us.'), CONFIG.ZERO_HOLD_MS);
+});
+['pointerup','pointerleave'].forEach(evt =>
+  zeroKeyEl.addEventListener(evt, () => clearTimeout(zeroHoldTimer))
+);
+
+/* Tap all four corners, in any order */
+const cornersHit = new Set();
+let cornerResetTimer = null;
+window.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('#keypad, .title, .subtitle, .egg-toast, #greeting, #reveal, #decrypt')) return;
+  const nearLeft   = e.clientX < CONFIG.CORNER_ZONE_PX;
+  const nearRight  = e.clientX > window.innerWidth  - CONFIG.CORNER_ZONE_PX;
+  const nearTop    = e.clientY < CONFIG.CORNER_ZONE_PX;
+  const nearBottom = e.clientY > window.innerHeight - CONFIG.CORNER_ZONE_PX;
+
+  let corner = null;
+  if (nearTop && nearLeft) corner = 'tl';
+  else if (nearTop && nearRight) corner = 'tr';
+  else if (nearBottom && nearLeft) corner = 'bl';
+  else if (nearBottom && nearRight) corner = 'br';
+  if (!corner) return;
+
+  cornersHit.add(corner);
+  clearTimeout(cornerResetTimer);
+  cornerResetTimer = setTimeout(() => cornersHit.clear(), CONFIG.CORNER_RESET_MS);
+
+  if (cornersHit.size === 4){
+    cornersHit.clear();
+    showEggToast('Every corner of this, made for you.');
+  }
+});
+
+/* Swipe left three times */
+let swipeStartX = null, swipeStartTime = 0, swipeLeftCount = 0, swipeResetTimer = null;
+window.addEventListener('pointerdown', (e) => { swipeStartX = e.clientX; swipeStartTime = Date.now(); });
+window.addEventListener('pointerup', (e) => {
+  if (swipeStartX === null) return;
+  const dx = e.clientX - swipeStartX;
+  const dt = Date.now() - swipeStartTime;
+  swipeStartX = null;
+  if (dx < -70 && dt < 700){
+    swipeLeftCount++;
+    clearTimeout(swipeResetTimer);
+    swipeResetTimer = setTimeout(() => { swipeLeftCount = 0; }, CONFIG.SWIPE_RESET_MS);
+    if (swipeLeftCount >= 3){
+      swipeLeftCount = 0;
+      showEggToast('Some pages are worth rereading.');
+    }
+  }
+});
+
+/* ==========================
+   KEYBOARD SUPPORT (PC)
+   ========================== */
+document.body.tabIndex=0;
+window.addEventListener("load",()=>document.body.focus());
+window.addEventListener("click",()=>document.body.focus());
+document.addEventListener("keydown",(e)=>{
+ if(isProcessing)return;
+ if(/^[0-9]$/.test(e.key)){handleDigit(e.key);return;}
+ if(e.code.startsWith("Numpad")){
+   const n=e.code.replace("Numpad","");
+   if(/^[0-9]$/.test(n)){handleDigit(n);return;}
+ }
+ if(e.key==="Backspace"||e.key==="Delete"){e.preventDefault();handleBackspace();return;}
+ if(e.key==="Enter"){e.preventDefault();handleCheck();return;}
+ if(e.key==="Escape"){entered=[];renderDots();}
+});
+
+</script>
+</body>
+</html>

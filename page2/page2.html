@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0b0a10">
+<title>The Forgotten Garden — Whispering Woods</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ======================================================
+       GAME CANVAS — room, fog of war, player, ambient particles
+       ====================================================== -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- ======================================================
+       HUD — quiet progress readout, top of screen
+       ====================================================== -->
+  <div class="hud" id="hud">
+    <span class="hud-label">Memories</span>
+    <div class="hearts" id="hearts">
+      <span class="heart" data-index="0">&#9825;</span>
+      <span class="heart" data-index="1">&#9825;</span>
+      <span class="heart" data-index="2">&#9825;</span>
+      <span class="heart" data-index="3">&#9825;</span>
+    </div>
+  </div>
+
+  <!-- Quiet sound toggle, minimal UI -->
+  <button class="sound-toggle" id="soundToggle" aria-label="Toggle ambient sound">&#128266;</button>
+
+  <!-- First-time hint, fades away on its own -->
+  <p class="hint" id="hint">Find what's hidden in the dark</p>
+
+  <!-- ======================================================
+       MOBILE JOYSTICK — hidden automatically on desktop
+       ====================================================== -->
+  <div class="joystick" id="joystick">
+    <div class="joystick-base" id="joystickBase">
+      <div class="joystick-knob" id="joystickKnob"></div>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       MEMORY POPUP — polaroid reveal, tap anywhere to close
+       ====================================================== -->
+  <div class="popup-overlay" id="memoryPopup">
+    <div class="polaroid" id="polaroid">
+      <div class="polaroid-photo" id="polaroidPhoto">
+        <img id="popupPhoto" src="" alt="A memory">
+      </div>
+      <p class="polaroid-message" id="popupMessage"></p>
+    </div>
+    <p class="tap-hint">Tap anywhere to continue</p>
+  </div>
+
+  <!-- ======================================================
+       FINALE — the four lights become one letter
+       ====================================================== -->
+  <div class="finale-overlay" id="finaleOverlay">
+    <div class="envelope" id="envelope">
+      <div class="envelope-body"></div>
+      <div class="envelope-flap" id="envelopeFlap"></div>
+      <div class="envelope-glow"></div>
+    </div>
+
+    <div class="letter-card" id="letterCard">
+      <div class="letter-text">
+        <p>My cutuuuu,</p>
+        <p>Every corner of this dark place was hiding a piece of us , they are immaculate to me .</p>
+        <p>There's more waiting for you honey, whenever you're ready.</p>
+        <p class="signature">— yours always</p>
+      </div>
+      <button class="continue-btn" id="continueBtn">Continue &#8594;</button>
+    </div>
+  </div>
+
+  <!-- Ambient background audio, muted-friendly, never forced -->
+  <audio id="bgMusic" src="assets/music.mp3" loop preload="auto"></audio>
+
+  <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#000000">
+<title>The Forgotten Garden — Page 5</title>
+
+<style>
+  /* ================================================================
+     DESIGN TOKENS
+     ================================================================ */
+  :root{
+    --black:       #000000;
+    --warm-white:  #fff6e8;
+    --gold:        #ffd9a0;
+    --amber:       #ff9a5a;
+    --font-display:'New York', ui-serif, Georgia, 'Times New Roman', serif;
+    --font-hand:   'Snell Roundhand', 'Bradley Hand', 'Segoe Script', cursive;
+  }
+
+  /* ================================================================
+     RESET / BASE
+     ================================================================ */
+  *{
+    margin:0; padding:0; box-sizing:border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select:none; user-select:none;
+    -webkit-touch-callout:none;
+  }
+  html, body{
+    height:100%; width:100%;
+    background: var(--black);
+    overflow:hidden;
+    overscroll-behavior:none;
+    touch-action: manipulation;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Arial, sans-serif;
+  }
+
+  /* ================================================================
+     THE SCENE — a real photo if you provide one, a drawn sky if not.
+     The fever-dream feel lives almost entirely in this layer: a slow
+     hue/blur/saturation drift plus a faint, independently-drifting
+     "ghost" copy of the photo blended on top (double-vision, not glitch).
+     ================================================================ */
+  .scene{ position:fixed; inset:0; z-index:1; overflow:hidden; }
+
+  /* Drawn fallback sky — always present underneath, only ever seen if
+     assets/sunset.jpg fails to load or hasn't been added yet. */
+  .sky{
+    position:absolute; inset:0;
+    background: linear-gradient(180deg,
+      #3a1f2a 0%, #7a3a3a 30%, var(--amber) 60%, var(--gold) 76%, #4a2418 100%);
+    animation: skyZoom 45s ease-in-out infinite alternate;
+  }
+
+  .sunset-img, .sunset-ghost{
+    position:absolute; inset:0;
+    width:100%; height:100%;
+    object-fit:cover;
+    object-position:center;
+  }
+  .sunset-img{
+    animation: feverHaze 17s ease-in-out infinite, feverWarp 23s ease-in-out infinite;
+  }
+  .sunset-img.hidden{ display:none; }
+  /* The ghost is a second copy of the same photo, blurred, hue-shifted,
+     screen-blended and drifting on its own slow independent path — this
+     is what actually reads as "fever dream" rather than a normal photo. */
+  .sunset-ghost{
+    opacity:0.28;
+    mix-blend-mode: screen;
+    filter: blur(7px) saturate(1.4) hue-rotate(14deg);
+    animation: ghostDrift 19s ease-in-out infinite alternate;
+    pointer-events:none;
+  }
+
+  .sun-glow{
+    position:absolute; left:50%; top:38%;
+    width:min(64vw, 380px); height:min(64vw, 380px);
+    transform: translate(-50%,-50%);
+    border-radius:50%;
+    background: radial-gradient(circle, rgba(255,220,170,0.5) 0%, rgba(255,180,110,0.14) 45%, transparent 72%);
+    animation: sunBreathe 7s ease-in-out infinite;
+    mix-blend-mode: screen;
+  }
+  .light-rays{ position:absolute; left:50%; top:38%; width:0; height:0; }
+  .ray{
+    position:absolute; left:0; top:0;
+    width:320px; height:820px;
+    transform-origin: top center;
+    background: linear-gradient(180deg, rgba(255,225,180,0.18), transparent 68%);
+    clip-path: polygon(46% 0, 54% 0, 100% 100%, 0% 100%);
+    animation: rayBreathe 8s ease-in-out infinite;
+    mix-blend-mode: screen;
+  }
+  .ray-1{ transform: translate(-50%,0) rotate(-16deg); animation-delay:0s; }
+  .ray-2{ transform: translate(-50%,0) rotate(1deg);   animation-delay:2.6s; }
+  .ray-3{ transform: translate(-50%,0) rotate(17deg);  animation-delay:5.2s; }
+
+  /* ================================================================
+     DUST — plain CSS keyframes animate; JS only seeds the variety
+     ================================================================ */
+  .dust{ position:fixed; inset:0; z-index:2; overflow:hidden; pointer-events:none; }
+  .dust-mote{
+    position:absolute;
+    left: var(--x, 50%); bottom:-6px;
+    width: var(--size, 2px); height: var(--size, 2px);
+    border-radius:50%;
+    background: var(--gold);
+    opacity:0;
+    animation: floatDust var(--duration, 16s) linear var(--delay, 0s) infinite;
+  }
+  .vignette{
+    position:fixed; inset:0; z-index:3;
+    background: radial-gradient(circle at 50% 46%, rgba(0,0,0,0) 30%, rgba(15,6,4,0.6) 100%);
+    animation: vignetteBreathe 9s ease-in-out infinite;
+    pointer-events:none;
+  }
+
+  /* ================================================================
+     DARKNESS — hides the scene, then breaks apart to reveal it.
+     The cracks below are organic curves with a few smaller branches
+     forking off partway through, each with its own hand-tuned timing,
+     rather than a perfectly even, mechanical-looking radiating star.
+     ================================================================ */
+  .darkness{
+    position:fixed; inset:0; z-index:5;
+    background: var(--black);
+    opacity:1;
+    transition-property: opacity;
+    transition-timing-function: ease;
+    /* transition-duration is set from CONFIG.DARKNESS_FADE_MS in the script below */
+  }
+  .darkness.faded{ opacity:0; pointer-events:none; }
+
+  .crack-glow-ambient{
+    position:absolute; inset:0;
+    background: radial-gradient(circle at 48% 51%, rgba(255,190,120,0.4) 0%, transparent 58%);
+    opacity:0;
+    transition-property: opacity;
+    transition-timing-function: ease;
+    /* transition-duration is set from JS to match the total crack-growing time */
+  }
+  .crack-glow-ambient.active{ opacity:1; }
+
+  .cracks-svg{ position:absolute; inset:0; width:100%; height:100%; }
+  .crack{
+    fill:none;
+    stroke: var(--gold);
+    stroke-width:2.1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    filter:
+      drop-shadow(0 0 4px rgba(255,217,160,0.95))
+      drop-shadow(0 0 12px rgba(255,180,110,0.6));
+    /* stroke-dasharray / stroke-dashoffset / transition are all set from
+       script.js — that's what makes each crack "grow" across the dark.
+       data-delay / data-duration-mult on each <path> (see markup below)
+       give every crack its own slightly different timing, which is most
+       of what makes the spread read as natural rather than mechanical. */
+  }
+  .crack.branch{ stroke-width:1.3; }
+  /* once a crack finishes growing it flickers very gently, like an ember,
+     instead of holding a perfectly flat, static glow */
+  .crack.grown{ animation: emberFlicker 3.4s ease-in-out infinite; }
+
+  /* ================================================================
+     THE LETTER — appears one line at a time, and stays on screen.
+     Lines fade AND un-blur in, matching the dreamlike feel of the scene.
+     ================================================================ */
+  .letter{
+    position:fixed; left:50%; top:50%;
+    transform: translate(-50%,-50%);
+    z-index:6;
+    width:min(86vw, 560px);
+    max-height:72vh;
+    overflow-y:auto;
+    display:flex; flex-direction:column; align-items:center;
+    gap:16px;
+    text-align:center;
+  }
+  .letter-line{
+    font-family: var(--font-hand);
+    font-size: clamp(19px, 4.8vw, 26px);
+    line-height:1.6;
+    color: var(--warm-white);
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5), 0 6px 24px rgba(0,0,0,0.55);
+    opacity:0;
+    transform: translateY(12px);
+    filter: blur(6px);
+    transition-property: opacity, transform, filter;
+    transition-timing-function: ease;
+    /* transition-duration is set from CONFIG.LETTER_LINE_FADE_MS in the script below */
+  }
+  .letter-line.visible{ opacity:1; transform: translateY(0); filter:blur(0); }
+  .letter-line.signature{
+    margin-top:6px;
+    font-size:0.82em;
+    color: rgba(255,246,232,0.72);
+  }
+
+  /* ================================================================
+     "ONE LAST THING..." — gentle, breathing, never demanding attention
+     ================================================================ */
+  .one-last-thing{
+    position:fixed;
+    left:50%; bottom: max(46px, calc(env(safe-area-inset-bottom) + 28px));
+    transform: translateX(-50%) translateY(10px);
+    z-index:7;
+    font-family: var(--font-display);
+    font-size:14px;
+    letter-spacing:0.04em;
+    color: var(--warm-white);
+    background: rgba(255,255,255,0.06);
+    border:1px solid rgba(255,255,255,0.22);
+    padding:13px 30px;
+    border-radius:999px;
+    opacity:0;
+    pointer-events:none;
+    transition-property: opacity, transform;
+    transition-timing-function: ease;
+    /* transition-duration is set from CONFIG.PROMPT_FADE_MS in the script below */
+    animation: promptGlow 4.6s ease-in-out infinite;
+  }
+  .one-last-thing.visible{
+    opacity:1;
+    transform: translateX(-50%) translateY(0);
+    pointer-events:auto;
+  }
+  .one-last-thing:active{ transform: translateX(-50%) translateY(0) scale(0.96); }
+
+  /* ================================================================
+     CLOSING FADE — plays after the button is clicked
+     ================================================================ */
+  .closing-fade{
+    position:fixed; inset:0; z-index:9;
+    background: var(--black);
+    opacity:0;
+    pointer-events:none;
+    transition-property: opacity;
+    transition-timing-function: ease;
+    /* transition-duration is set from CONFIG.CLOSING_FADE_MS in the script below */
+  }
+  .closing-fade.visible{ opacity:1; }
+
+  /* ================================================================
+     KEYFRAMES
+     ================================================================ */
+  @keyframes skyZoom{ from{ transform:scale(1); } to{ transform:scale(1.05); } }
+  @keyframes feverHaze{
+    0%,100%{ filter: saturate(1.1) contrast(1.02) blur(0px)   hue-rotate(0deg); }
+    35%    { filter: saturate(1.3) contrast(1.08) blur(1.4px) hue-rotate(7deg); }
+    70%    { filter: saturate(1.15) contrast(1.04) blur(0.5px) hue-rotate(-6deg); }
+  }
+  @keyframes feverWarp{
+    0%,100%{ transform: scale(1.03) skew(0deg,0deg); }
+    50%    { transform: scale(1.06) skew(0.6deg,0.35deg); }
+  }
+  @keyframes ghostDrift{
+    0%  { transform: scale(1.05) translate(5px,-4px); }
+    100%{ transform: scale(1.09) translate(-5px,4px); }
+  }
+  @keyframes sunBreathe{ 0%,100%{ opacity:0.75; transform:translate(-50%,-50%) scale(1);} 50%{ opacity:1; transform:translate(-50%,-50%) scale(1.05);} }
+  @keyframes rayBreathe{ 0%,100%{ opacity:0.32; } 50%{ opacity:0.55; } }
+  @keyframes vignetteBreathe{ 0%,100%{ opacity:0.85; } 50%{ opacity:1; } }
+  @keyframes floatDust{
+    0%   { opacity:0; transform:translate(0,0); }
+    10%  { opacity: var(--opacity, 0.3); }
+    90%  { opacity: var(--opacity, 0.3); }
+    100% { opacity:0; transform:translate(var(--drift-x, 18px), -100vh); }
+  }
+  @keyframes emberFlicker{
+    0%,100%{ opacity:1;    }
+    45%    { opacity:0.84; }
+    55%    { opacity:0.96; }
+    78%    { opacity:0.88; }
+  }
+  @keyframes promptGlow{
+    0%, 100% { box-shadow: 0 0 12px rgba(255,210,140,0.18); }
+    50%      { box-shadow: 0 0 26px rgba(255,210,140,0.42); }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- ======================================================
+       THE SUNSET SCENE — already animating, just hidden for now
+       ====================================================== -->
+  <div class="scene">
+    <div class="sky"></div>
+    <img class="sunset-img"   id="sunsetImg"   data-src="assets/sunset.jpg" alt="">
+    <img class="sunset-ghost" id="sunsetGhost" alt="" aria-hidden="true">
+    <div class="sun-glow"></div>
+    <div class="light-rays">
+      <div class="ray ray-1"></div>
+      <div class="ray ray-2"></div>
+      <div class="ray ray-3"></div>
+    </div>
+  </div>
+
+  <div class="dust" id="dust"></div>
+  <div class="vignette"></div>
+
+  <!-- ======================================================
+       DARKNESS — organic, branching cracks of golden light
+       ====================================================== -->
+  <div class="darkness" id="darkness">
+    <div class="crack-glow-ambient" id="crackGlow"></div>
+    <svg class="cracks-svg" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">
+      <!-- primary cracks — curved, not straight, and not all from one exact
+           point, which is most of what avoids the "mechanical star" look -->
+      <path class="crack" data-delay="0"    data-duration-mult="1.0"
+            d="M192,398 C165,350 175,300 140,255 C110,215 120,165 85,120 C60,88 70,50 35,15"></path>
+      <path class="crack" data-delay="160"  data-duration-mult="0.92"
+            d="M205,395 C215,340 195,290 220,235 C240,190 215,140 245,90 C260,60 240,25 262,5"></path>
+      <path class="crack" data-delay="340"  data-duration-mult="1.08"
+            d="M205,395 C245,355 240,300 275,255 C305,215 295,165 330,120 C350,90 335,55 365,15"></path>
+      <path class="crack" data-delay="520"  data-duration-mult="0.97"
+            d="M195,405 C160,450 170,500 135,545 C105,585 115,630 80,675 C55,705 65,745 30,780"></path>
+      <path class="crack" data-delay="700"  data-duration-mult="1.05"
+            d="M200,410 C205,460 185,510 195,560 C205,610 185,660 200,710 C210,745 195,775 205,798"></path>
+      <path class="crack" data-delay="880"  data-duration-mult="0.9"
+            d="M200,410 C240,450 230,500 265,545 C295,585 285,630 320,675 C345,705 335,745 370,785"></path>
+      <path class="crack" data-delay="1050" data-duration-mult="1.1"
+            d="M190,400 C140,405 95,395 50,410 C25,418 15,408 5,418"></path>
+
+      <!-- secondary branches — thinner, shorter, and each starts partway
+           through its parent crack's growth, so it reads as forking off
+           mid-fracture rather than growing from time zero like a twin -->
+      <path class="crack branch" data-delay="850"  data-duration-mult="0.8"
+            d="M175,325 C155,300 130,290 110,270"></path>
+      <path class="crack branch" data-delay="1260" data-duration-mult="0.75"
+            d="M285,270 C310,250 335,260 355,240"></path>
+      <path class="crack branch" data-delay="1340" data-duration-mult="0.7"
+            d="M155,475 C130,495 100,490 85,515"></path>
+      <path class="crack branch" data-delay="1640" data-duration-mult="0.75"
+            d="M255,520 C280,540 300,535 325,555"></path>
+    </svg>
+  </div>
+
+  <!-- ======================================================
+       THE LETTER — filled in by script.js, one line at a time
+       ====================================================== -->
+  <div class="letter" id="letter"></div>
+
+  <button class="one-last-thing" id="oneLastThing">One last thing&hellip;</button>
+
+  <div class="closing-fade" id="closingFade"></div>
+
+  <!-- Music picks up from the previous page, right where it left off -->
+  <audio id="bgAudio" src="../page3/assets/about_you.mp3" loop preload="auto"></audio>
+
+<script src="../shared/bgm.js"></script>
+<script>
+/* ================================================================
+   THE FORGOTTEN GARDEN — Page 5
+   Darkness breaking naturally into a fever-dream sunset, then a
+   letter read at your own pace.
+
+   Music: the "About You" track continues here from the previous
+   page, picked up right where it left off (see the <audio> tag and
+   shared/bgm.js above).
+   ================================================================ */
+
+/* ================================================================
+   CONFIG — every timing in this page lives here. Durations are
+   applied to the CSS transitions from these values at runtime, so
+   this is the only place you ever need to change a number.
+   ================================================================ */
+const CONFIG = {
+  BLACK_HOLD_MS:          1000, // pure black hold before the first crack appears
+  CRACK_GROW_MS:          1700, // base duration for a crack to fully "grow" (each path
+                                // multiplies this by its own data-duration-mult)
+  CRACK_SETTLE_MS:        500,  // pause after the last crack finishes, before darkness clears
+  DARKNESS_FADE_MS:       3000, // how slowly the darkness dissolves into the sunset
+  SUNSET_SETTLE_MS:       1000, // pause once the sunset is fully visible, before the letter begins
+
+  LETTER_LINE_FADE_MS:    1400, // how long each line takes to fade/un-blur in
+  MS_PER_WORD:            90,   // extra reading time added per word in the line before it
+  MIN_LINE_GAP_MS:        1400, // the shortest a line is ever allowed to stay alone on screen
+
+  AFTER_LETTER_HOLD_MS:   3000, // the pause after the last line, before "One last thing..." appears
+  PROMPT_FADE_MS:         1200, // how slowly the prompt fades in
+
+  CLOSING_FADE_MS:        1400  // how slowly the screen fades to black after the prompt is clicked
+};
+
+/* ================================================================
+   THE LETTER (fallback) — used automatically if assets/letter.txt
+   can't be loaded (see loadLetterLines() below). Replace these lines
+   with your own words if you'd rather keep everything in this file
+   instead of a separate text document.
+   ================================================================ */
+const letter = [
+    "Here we are you and me , oct 2023 wasn't it which changed my whole life",
+    "it was you  ofcourse it was always about you , who was bright as the sunshine even though i watched you from far the distance didn't dimmed you , for the same smile",
+    "which i thrive to watch it everyday , You were my whole world then, and you remain my whole world now. I'd drop every fragment of my happiness and pour it into you  . Some days were sure harsh but you were the same",
+    "as the sea shells leaps back into the ocean for where they belong , you always draw me towards you no matter how far i'd go i'd always end up with you",
+    "and in the most selfish way i wish you'd end up with me too . i got all my time in this world for you, all my happiness in this world for you , all my life \"with you\". ouu shi guess am really turning old with this poetry hsiahsihe :3.",
+    "- who worships you"
+];
+
+/* ================================================================
+   DOM REFERENCES
+   ================================================================ */
+const sunsetImgEl    = document.getElementById('sunsetImg');
+const sunsetGhostEl  = document.getElementById('sunsetGhost');
+const dustEl         = document.getElementById('dust');
+const darknessEl     = document.getElementById('darkness');
+const crackGlowEl    = document.getElementById('crackGlow');
+const crackPaths     = document.querySelectorAll('.crack');
+const letterEl       = document.getElementById('letter');
+const oneLastThingEl = document.getElementById('oneLastThing');
+const closingFadeEl  = document.getElementById('closingFade');
+const bgAudioEl      = document.getElementById('bgAudio');
+
+/* ================================================================
+   APPLY TIMINGS — pushes CONFIG's durations onto the elements that
+   need them, so the CSS above never has to duplicate a number.
+   ================================================================ */
+darknessEl.style.transitionDuration     = `${CONFIG.DARKNESS_FADE_MS}ms`;
+oneLastThingEl.style.transitionDuration = `${CONFIG.PROMPT_FADE_MS}ms`;
+closingFadeEl.style.transitionDuration  = `${CONFIG.CLOSING_FADE_MS}ms`;
+
+/* ================================================================
+   THE SUNSET PHOTO — graceful fallback to the drawn sky if missing.
+   The listener is attached BEFORE src is assigned, since a fast local-
+   file failure can otherwise fire before a deferred script runs at all.
+   ================================================================ */
+sunsetImgEl.addEventListener('error', () => {
+  console.warn('assets/sunset.jpg is missing — using the drawn gradient sky instead.');
+  sunsetImgEl.classList.add('hidden');
+  sunsetGhostEl.classList.add('hidden');
+}, { once: true });
+sunsetImgEl.addEventListener('load', () => {
+  // the "ghost" ambient duplicate only makes sense once we know the real photo loaded
+  sunsetGhostEl.src = sunsetImgEl.src;
+}, { once: true });
+sunsetImgEl.src = sunsetImgEl.dataset.src;
+
+/* ================================================================
+   THE LETTER TEXT — tries assets/letter.txt first (one line per
+   paragraph/sentence), falling back to the `letter` array above if
+   the file is missing OR can't be fetched.
+   NOTE: opening this page directly (double-clicking the file) will
+   usually block this fetch due to the browser's local-file security
+   policy — that's expected, not a bug, and it will fall back silently.
+   To actually load assets/letter.txt, serve this folder through a
+   simple local server (e.g. `python3 -m http.server` from this
+   folder, or an editor's "Live Server" feature) and open it via
+   http://localhost instead of file://.
+   ================================================================ */
+function loadLetterLines(){
+  return fetch('assets/letter.txt')
+    .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.text(); })
+    .then(text => {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+      if (lines.length === 0) throw new Error('file was empty');
+      console.info('Loaded the letter from assets/letter.txt.');
+      return lines;
+    })
+    .catch(err => {
+      console.warn(`Could not load assets/letter.txt (${err.message}) — using the placeholder letter array instead.`);
+      return letter;
+    });
+}
+const letterLinesPromise = loadLetterLines(); // kicked off immediately, in parallel with the intro
+
+/* ================================================================
+   FLOATING DUST — CSS keyframes animate; JS only seeds the variety
+   ================================================================ */
+(function seedDust(){
+  const DUST_COUNT = 26;
+  for (let i = 0; i < DUST_COUNT; i++){
+    const mote = document.createElement('span');
+    mote.className = 'dust-mote';
+    mote.style.setProperty('--x', `${Math.random() * 100}%`);
+    mote.style.setProperty('--size', `${(Math.random() * 1.8 + 0.6).toFixed(1)}px`);
+    mote.style.setProperty('--opacity', (Math.random() * 0.28 + 0.08).toFixed(2));
+    mote.style.setProperty('--duration', `${(Math.random() * 12 + 14).toFixed(1)}s`);
+    mote.style.setProperty('--delay', `${(Math.random() * -24).toFixed(1)}s`);
+    mote.style.setProperty('--drift-x', `${(Math.random() * 50 - 25).toFixed(0)}px`);
+    dustEl.appendChild(mote);
+  }
+})();
+
+/* ================================================================
+   THE CRACKS — each path "grows" by animating stroke-dashoffset from
+   its full length down to zero, using its own data-delay and
+   data-duration-mult for a natural, non-uniform spread. Returns the
+   time (ms) at which the very last crack finishes.
+   ================================================================ */
+function growCracks(){
+  let maxEnd = 0;
+  crackPaths.forEach((path) => {
+    const length   = path.getTotalLength();
+    const delay    = parseFloat(path.dataset.delay) || 0;
+    const mult     = parseFloat(path.dataset.durationMult) || 1;
+    const duration = CONFIG.CRACK_GROW_MS * mult;
+
+    path.style.strokeDasharray = length;
+    path.style.strokeDashoffset = length;
+    // Force a reflow so the browser registers the starting position
+    // before the transition below is applied — without this the
+    // crack would just appear instantly instead of "growing".
+    void path.getBoundingClientRect();
+    path.style.transition = `stroke-dashoffset ${duration}ms cubic-bezier(0.22,1,0.36,1) ${delay}ms`;
+    path.style.strokeDashoffset = '0';
+
+    const endTime = delay + duration;
+    setTimeout(() => path.classList.add('grown'), endTime); // starts the gentle ember flicker
+    maxEnd = Math.max(maxEnd, endTime);
+  });
+
+  crackGlowEl.style.transitionDuration = `${maxEnd}ms`;
+  crackGlowEl.classList.add('active');
+  return maxEnd;
+}
+
+/* ================================================================
+   THE SEQUENCE — black hold, cracks, darkness clears, letter, prompt
+   ================================================================ */
+window.addEventListener('DOMContentLoaded', () => {
+  bgmResume(bgAudioEl, 0.55);
+
+  setTimeout(() => {
+    const totalCrackMs = growCracks();
+
+    setTimeout(() => {
+      darknessEl.classList.add('faded');
+
+      setTimeout(() => {
+        setTimeout(revealLetter, CONFIG.SUNSET_SETTLE_MS);
+      }, CONFIG.DARKNESS_FADE_MS);
+
+    }, totalCrackMs + CONFIG.CRACK_SETTLE_MS);
+  }, CONFIG.BLACK_HOLD_MS);
+});
+
+/* ================================================================
+   THE LETTER — one line at a time, no auto-continue afterward
+   ================================================================ */
+function revealLetter(){
+  letterLinesPromise.then(lines => {
+    let cumulativeDelay = 0;
+    lines.forEach((text, i) => {
+      const line = document.createElement('p');
+      line.className = 'letter-line';
+      if (/^[-—]/.test(text.trim())) line.classList.add('signature'); // e.g. "- who worships you"
+      line.textContent = text;
+      line.style.transitionDuration = `${CONFIG.LETTER_LINE_FADE_MS}ms`;
+      letterEl.appendChild(line);
+
+      setTimeout(() => {
+        line.classList.add('visible');
+        // keep the newest line in view as the letter grows taller than the screen
+        letterEl.scrollTo({ top: letterEl.scrollHeight, behavior: 'smooth' });
+        if (i === lines.length - 1){
+          setTimeout(() => oneLastThingEl.classList.add('visible'), CONFIG.AFTER_LETTER_HOLD_MS);
+        }
+      }, cumulativeDelay);
+
+      // how long THIS line takes to read is what determines the gap before the NEXT one
+      const wordCount = text.split(/\s+/).filter(Boolean).length;
+      cumulativeDelay += Math.max(CONFIG.MIN_LINE_GAP_MS, wordCount * CONFIG.MS_PER_WORD);
+    });
+  });
+}
+
+/* ================================================================
+   "ONE LAST THING..." — the only way this page ever continues
+   ================================================================ */
+let proceeded = false;
+function proceed(){
+  if (proceeded) return;
+  proceeded = true;
+  oneLastThingEl.classList.remove('visible');
+  closingFadeEl.classList.add('visible');
+  setTimeout(nextChapter, CONFIG.CLOSING_FADE_MS);
+}
+oneLastThingEl.addEventListener('click', proceed);
+
+// Keyboard support for desktop — Enter/Space also confirm, in addition
+// to the button's own native focus + activation behavior.
+window.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && oneLastThingEl.classList.contains('visible')){
+    e.preventDefault();
+    proceed();
+  }
+});
+
+/* ================================================================
+   NEXT CHAPTER — placeholder only; connect the next page here later
+   ================================================================ */
+function nextChapter(){
+  bgmSave(bgAudioEl);
+  window.location.href = '../page6/page6.html';
+}
+</script>
+</body>
+</html>

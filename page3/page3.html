@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#000000">
+<title>The Forgotten Garden — About You</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ======================================================
+       AMBIENT DUST — one particle field, used across both scenes
+       ====================================================== -->
+  <canvas id="particles"></canvas>
+
+  <!-- ======================================================
+       OPENING SCENE — spotlight + the record you have to turn yourself
+       ====================================================== -->
+  <div class="opening-scene" id="openingScene">
+    <div class="spotlight" id="spotlight"></div>
+
+    <div class="cd-stage" id="cdStage">
+      <div class="cd-glow"></div>
+      <div class="cd-shadow"></div>
+      <img class="cd-disc" id="cdDisc" src="assets/cd.png" alt="">
+      <div class="cd-reflection" id="cdReflection"></div>
+    </div>
+
+    <div class="instruction" id="instruction">
+      <p class="instruction-text">Turn the disc to play the memory.</p>
+      <svg class="instruction-arrow" viewBox="0 0 60 60" fill="none">
+        <circle cx="30" cy="30" r="22" stroke="rgba(245,239,228,0.45)" stroke-width="1.4" stroke-dasharray="4 7" stroke-linecap="round"/>
+        <path d="M44 20 L49 26 L42 28" stroke="rgba(245,239,228,0.65)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       MAIN SCENE — the memory itself
+       ====================================================== -->
+  <div class="main-scene" id="mainScene">
+    <img class="photo-img" id="photoImg" src="assets/cats.jpg" alt="">
+    <div class="ambient-glow"></div>
+    <div class="vignette"></div>
+    <div class="grain"></div>
+  </div>
+
+  <!-- ======================================================
+       LETTER — reads at its own pace, music keeps playing
+       ====================================================== -->
+  <div class="letter-card" id="letterCard">
+    <div class="letter-text">
+      <p>I didnt really felt much connection with this song or cats until i met u ,before i knew i was already attached to them more than i could ever explain.</p>
+      <p>Some days feel so far away, and then this song comes on and I'm right back here, right there with you finding ways to make you laugh.</p>
+      <p>I hope wherever you are listening to this or watching a black cat, you can feel how much this all still matters and how much "you" matter to me (more than myself).</p>
+      <p class="signature">&mdash; still yearning about you</p>
+    </div>
+    <button class="next-btn" id="nextBtn">Next &#8594;</button>
+  </div>
+
+  <!-- Ambient track, silent until the disc is turned -->
+  <audio id="bgAudio" src="assets/about_you.mp3" preload="auto" loop controls></audio></audio>
+
+  <script src="../shared/bgm.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

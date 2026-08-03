@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#000000">
+<title>The Forgotten Garden — Time</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ======================================================
+       PORTRAIT SCENE — fades in from black, holds the whole page
+       The music from Page 3 continues here, picked up right where
+       it left off (see the <audio> tag and shared/bgm.js below).
+       ====================================================== -->
+  <div class="photo-scene" id="photoScene">
+    <img class="photo-img" id="photoImg" src="assets/me.jpg" alt="">
+    <div class="dust" id="dust"></div>
+    <div class="gradient-overlay"></div>
+    <div class="vignette"></div>
+    <div class="grain"></div>
+  </div>
+
+  <!-- ======================================================
+       INTRO — the quiet question
+       ====================================================== -->
+  <div class="intro" id="intro">
+    <p class="question">Do you want to know how long we've been together?</p>
+    <button class="show-btn" id="showBtn">&#9825; Show Me</button>
+  </div>
+
+  <!-- ======================================================
+       COUNTER — days, hours, minutes, seconds, live
+       ====================================================== -->
+  <div class="counter-card" id="counterCard">
+    <div class="stats">
+      <div class="stat">
+        <span class="stat-heart">&#10084;&#65039;</span>
+        <span class="stat-value" id="daysValue">0</span>
+        <span class="stat-label">Days Together</span>
+      </div>
+      <div class="stat">
+        <span class="stat-heart">&#10084;&#65039;</span>
+        <span class="stat-value" id="hoursValue">0</span>
+        <span class="stat-label">Hours Together</span>
+      </div>
+      <div class="stat">
+        <span class="stat-heart">&#10084;&#65039;</span>
+        <span class="stat-value" id="minutesValue">0</span>
+        <span class="stat-label">Minutes Together</span>
+      </div>
+      <div class="stat">
+        <span class="stat-heart">&#10084;&#65039;</span>
+        <span class="stat-value" id="secondsValue">0</span>
+        <span class="stat-label">Seconds Together</span>
+      </div>
+    </div>
+
+    <div class="heart-pop" id="heartPop">&#10084;&#65039;</div>
+
+    <p class="message" id="message">Every second with you has been worth it.</p>
+  </div>
+
+  <!-- ======================================================
+       PAPER — the last gesture of this page
+       ====================================================== -->
+  <div class="paper-section" id="paperSection">
+    <div class="paper-wrapper" id="paperWrapper">
+      <div class="paper-half paper-left" id="paperLeft"></div>
+      <div class="paper-half paper-right" id="paperRight"></div>
+      <div class="tear-flash" id="tearFlash"></div>
+    </div>
+    <p class="paper-hint">Swipe across the paper to reveal one last letter.</p>
+  </div>
+
+  <!-- final fade to black before handing off to the next page -->
+  <div class="final-fade" id="finalFade"></div>
+
+  <!-- Music picks up from Page 3, right where it left off -->
+  <audio id="bgAudio" src="../page3/assets/about_you.mp3" loop preload="auto"></audio>
+
+  <script src="../shared/bgm.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

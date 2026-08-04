@@ -73,6 +73,7 @@
   #greeting{
     z-index:3;
     opacity:0;
+    pointer-events:none;
     transition: opacity 0.6s ease;
   }
   #greeting.visible{ opacity:1; }
@@ -218,6 +219,7 @@
     opacity:0;
     transform: translateY(42px);
     pointer-events:none;
+    touch-action: manipulation;
     transition: opacity 1200ms cubic-bezier(0.16,1,0.3,1), transform 1200ms cubic-bezier(0.16,1,0.3,1);
   }
   .keypad.visible{ opacity:1; transform: translateY(0); pointer-events:auto; }
@@ -238,6 +240,7 @@
     font-weight: 300;
     letter-spacing: 0.02em;
     touch-action: manipulation;
+    -webkit-user-drag: none;
     transition: transform .18s cubic-bezier(0.22,1,0.36,1), background-color .18s ease;
   }
   .key::before{
@@ -756,8 +759,9 @@ keypadEl.addEventListener('pointerdown', (e) => {
   button.style.transform = `scale(0.90) rotate(${tilt}deg)`;
   button.classList.add('pressed');
 });
-keypadEl.addEventListener('pointerup',    resetKeyPress);
-keypadEl.addEventListener('pointerleave', resetKeyPress);
+keypadEl.addEventListener('pointerup',     resetKeyPress);
+keypadEl.addEventListener('pointerleave',  resetKeyPress);
+keypadEl.addEventListener('pointercancel', resetKeyPress);
 function resetKeyPress(e){
   const button = e.target.closest('.key');
   if (!button) return;
@@ -767,11 +771,15 @@ function resetKeyPress(e){
 
 /* ================================================================
    KEYPAD INPUT HANDLING
+   touch/pen fire the press on pointerup for an instant, reliable
+   response; mouse and keyboard keep using click (so Enter/Space on
+   a focused key still works). lastTouchPressTime guards against the
+   browser's own synthetic click firing a second time after a touch.
    ================================================================ */
-keypadEl.addEventListener('click', (e) => {
-  const button = e.target.closest('.key');
-  if (!button || isProcessing) return;
+let lastTouchPressTime = 0;
 
+function pressKey(button){
+  if (!button || isProcessing) return;
   const key = button.dataset.key;
   vibrate(10);
   playTap();
@@ -779,6 +787,21 @@ keypadEl.addEventListener('click', (e) => {
   if (key === 'back')       handleBackspace();
   else if (key === 'check') handleCheck();
   else                      handleDigit(key);
+}
+
+keypadEl.addEventListener('pointerup', (e) => {
+  if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+  const button = e.target.closest('.key');
+  if (!button) return;
+  lastTouchPressTime = Date.now();
+  pressKey(button);
+});
+
+keypadEl.addEventListener('click', (e) => {
+  const button = e.target.closest('.key');
+  if (!button) return;
+  if (Date.now() - lastTouchPressTime < 500) return; // already handled by touch pointerup
+  pressKey(button);
 });
 
 function handleDigit(digit){
